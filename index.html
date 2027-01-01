@@ -89,6 +89,18 @@ header{flex-direction:column;align-items:flex-start!important;right:auto!importa
 #mp-panel small{font-size:11px;line-height:1.2;opacity:.86}
 #mp-status[data-error=true]{color:#ff8f8f}
 #mp-members{color:#6ee7ff}
+#btrade{position:absolute;z-index:4;top:74px;right:max(16px,env(safe-area-inset-right,0px));width:58px;height:58px;border-radius:50%;padding:0;background:#7a4ad9;color:#fff}
+#trade{position:absolute;z-index:5;inset:8% 12px auto;max-width:460px;margin:0 auto;max-height:82%;overflow:auto;background:#21163af7;border:3px solid var(--sun);border-radius:16px;padding:12px;box-sizing:border-box}
+#trade .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+#trade-status{margin:6px 0;line-height:1.3;color:#d9d1ff}
+#trade-content{display:flex;flex-direction:column;gap:8px}
+.trade-row,.trade-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-top:1px solid #fff3}
+.trade-row span,.trade-card span{flex:1;min-width:0;overflow-wrap:anywhere}
+.trade-row button,.trade-card button,#trade-content>button{padding:8px 10px;font-size:13px}
+.trade-card{background:#ffffff12;border:1px solid #ffffff22;border-radius:10px}
+#trade-items{max-height:34vh;overflow:auto;border:1px solid #ffffff22;border-radius:10px}
+#trade-actions{display:flex;gap:8px;flex-wrap:wrap}
+#trade-actions button{flex:1;min-width:120px}
 #mp-badge{position:absolute;z-index:2;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 7px 5px 11px;border-radius:12px;background:#21163af2;border:2px solid var(--sun);font-size:13px;white-space:nowrap}
 #mp-badge button{padding:5px 8px;font-size:12px}
 </style>
@@ -105,6 +117,7 @@ header{flex-direction:column;align-items:flex-start!important;right:auto!importa
 <div id="skins" hidden><div class="top"><b>Skins</b><button id="sclose">Fechar</button></div><div id="slist"></div></div>
 <div id="index" hidden><div class="top"><b>Index de pets <span id="icount"></span></b><button id="iclose">Fechar</button></div><div id="ilist"></div></div>
 <div id="shop" hidden><div class="top"><b>Inventário</b><button id="close">Fechar</button></div><div id="list"></div></div>
+<div id="trade" hidden><div class="top"><b>🤝 Trocas</b><button id="trade-close" type="button">Fechar</button></div><p id="trade-status"></p><div id="trade-content"></div></div>
 <div id="stats"><div id="pop"></div><div class="big sp">👟 <span id="pts">0</span> <em id="mult">(+2)</em></div><div class="big cash" id="cash">$<span id="coins">0</span></div><div id="rate"></div></div>
 <div id="stage"><canvas id="c" aria-label="Mundo do jogo em 3D"></canvas><div id="msg" role="status"></div><div id="stick" hidden><i></i></div>
 <div id="intro"><h1>Rouba Ninho 3D</h1>
@@ -158,6 +171,7 @@ const TRAILS=[{n:'Nuvem',price:500,b:1,c:[0xffffff,0xdfefff]},{n:'Fogo',fx:'fxfi
  {n:'Anjo',m:'angel',price:5e8,b:10,c:[0xffffff,0xffd23b]},{n:'Alienígena',m:'alien',price:5e9,b:15,c:[0x39ff7a,0xff5fd0]},{n:'Infinity',m:'infinity',price:1e11,b:25,c:[0xe23cff,0xffd23b]}];
 let owned=[],trail=-1,puffs=[],puffN=0,puffT=0,lastP=null,inStall=false,trailKey='';
 let inv=[],equip='bat',auto=true,follow,batG,actors,me,eggs,guards,run=false,drag=null,keys={},T=0,msgT=0,popT=0,won=false;
+let activeTrade=null,incomingTrade=null,tradeTimer=null;
 let hemi,sunL,barrier,night=false,cycle=90,scene,cam,ren,yaw=0,pitch=.38,zoom=16;
 let roomRoster=[];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -773,8 +787,8 @@ function store(a,it){let i=a.slots.indexOf(null);
  else a.slots[i]=it}
 function giveBack(a){const c=a.carry;if(!c)return;a.carry=null;c.egg.wait=3;c.egg.keep=c.egg.k>=3||!!c.egg.temp;if(a===me&&c.egg.netId)eggSend({action:'return',eggId:c.egg.netId,wait:3})}
 function save(){if(!me)return;const pets=me.slots.map(p=>p?{...p}:null),bag=inv,eq=equip==='bat'?-1:inv.indexOf(equip),au=auto;
- try{localStorage.setItem(KEY,JSON.stringify({mySkin,mySkins,dex:[...dex],rich,mult,owned,trail,bag,eq,au,coins:me.coins,lvl:me.lvl,tr:me.tr,tl:me.tl,won,pets,bots:actors.filter(a=>a!==me&&!a.remoteHuman).map(a=>({i:a.i,c:Math.floor(a.coins),l:a.lvl,p:a.slots.map(x=>x&&{...x})}))}))}catch(e){}}
-function reset(load){mult=0;owned=[];trail=-1;inv=[];equip='bat';auto=true;night=false;cycle=90;drop(e=>e.temp);let s=null;if(load)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ try{localStorage.setItem(KEY,JSON.stringify({mySkin,mySkins,dex:[...dex],rich,mult,owned,trail,bag,eq,au,coins:me.coins,lvl:me.lvl,tr:me.tr,tl:me.tl,won,pets,bots:actors.filter(a=>a!==me&&!a.remoteHuman).map(a=>({i:a.i,c:Math.floor(a.coins),l:a.lvl,p:a.slots.map(x=>x&&{...x})})),tradeEscrow:activeTrade?.escrow?{item:{...activeTrade.escrow.item},origin:{...activeTrade.escrow.origin},wasEquipped:!!activeTrade.escrow.wasEquipped}:null}))}catch(e){}}
+function reset(load){if(activeTrade)cancelTrade('A troca foi cancelada porque o jogo foi reiniciado.');mult=0;owned=[];trail=-1;inv=[];equip='bat';auto=true;night=false;cycle=90;drop(e=>e.temp);let s=null;if(load)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
  actors.forEach((a,i)=>{Object.assign(a,{x:a.hx,z:a.hz+5,face:Math.PI,carry:null,stun:0,coins:0,ganho:0,lvl:i!==me.i?i%3:0,slots:Array(12).fill(null),jy:0,vy:0,rest:0,swing:0,lz:0,tr:0,tl:0,tick:0,run:false,goal:null,think:i,remoteHuman:false,remoteUserId:'',remoteName:''});a.mesh.visible=true;a.tag.visible=true;
   if(i!==me.i)a.slots[0]={z:i>3?1:0,k:i%3,left:0}});
  me.slots=Array(12).fill(null);
@@ -783,7 +797,7 @@ function reset(load){mult=0;owned=[];trail=-1;inv=[];equip='bat';auto=true;night
  if(s&&Array.isArray(s.bots))s.bots.forEach((b,n)=>{const a=actors[Number.isInteger(b?.i)?b.i:n+1];if(!a||a===me||a.remoteHuman||!b||!Array.isArray(b.p))return;a.coins=+b.c||0;a.lvl=+b.l||0;a.slots=a.slots.map((_,k)=>b.p[k]&&clean(b.p[k])||null)});
  mySkin=0;mySkins=[0];dex=new Set();rich=false;if(s&&Array.isArray(s.pets)){if(Array.isArray(s.dex))dex=new Set(s.dex.filter(k=>!String(k).startsWith('admin')));rich=!!s.rich;if(Array.isArray(s.mySkins))mySkins=s.mySkins.filter(i=>SKINSET[i]);if(!mySkins.includes(0))mySkins.push(0);if(SKINSET[s.mySkin]&&unlocked(s.mySkin))mySkin=s.mySkin}
  actors.forEach(a=>dress(a,a===me?mySkin:BOTSKIN[a.i]));
- eggs.forEach(e=>e.wait=0);applyRoomRoster(roomRoster)}
+ eggs.forEach(e=>e.wait=0);if(s?.tradeEscrow){restoreTradeEscrow(s.tradeEscrow,false);save()}applyRoomRoster(roomRoster)}
 // texturas e efeitos (texturas.js)
 const TEX={},FX={};
 const tex=n=>TEX[n]||(TEX[n]=new THREE.TextureLoader().load((window.ASSETS||{})[n]||''));
@@ -1156,6 +1170,43 @@ function bar(){const groups=new Map();inv.forEach(p=>{const k=[p.z,p.k,p.s,p.m||
 function pickSlot(i){const x=slots[i];if(!x)return;const it=x==='bat'?'bat':x.p;equip=equip===it?null:it;barKey='';save();bar()}
 addEventListener('keydown',e=>{if(/^Digit[1-9]$/.test(e.code)&&!(e.target&&/INPUT|SELECT/.test(e.target.tagName)))pickSlot(+e.code[5]-1)});
 const desc=p=>p.left>0?'🥚 '+(p.k>=3?SEC[p.k].egg:'Ovo '+EGGNAMES[p.z][p.k])+(p.s!==1?' '+sz(p).n:'')+(p.m?' ['+mutName(p.m)+']':'')+' · choca em '+clock(p.left):'🐾 '+petName(p)+' · $'+fmt(val(p))+'/s';
+function tradeCleanItem(p,keepPosition=false){if(!p||!Number.isInteger(p.z)||p.z<0||p.z>=Z.length||!Number.isInteger(p.k)||p.k<0||p.k>12)return null;const left=Number.isFinite(+p.left)?clamp(+p.left,0,1e7):0,item={z:p.z,k:p.k,left,m:addMut(p.m),s:SZ[p.s]?p.s:1};if(keepPosition&&Number.isFinite(p.px)&&Number.isFinite(p.pz)){item.px=clamp(p.px,-15,15);item.pz=clamp(p.pz,-15,15)}return item}
+function restoreTradeEscrow(escrow,persist=true){if(!escrow?.item||!me)return;const item=tradeCleanItem(escrow.item,true);if(!item)return;const origin=escrow.origin||{};if(origin.kind==='base'&&Number.isInteger(origin.index)&&origin.index>=0&&origin.index<me.slots.length&&!me.slots[origin.index])me.slots[origin.index]=item;else if(origin.kind==='bag'&&Number.isInteger(origin.index)){inv.splice(clamp(origin.index,0,inv.length),0,item);if(escrow.wasEquipped)equip=item}else inv.push(item);if(persist){barKey='';shopKey='';save()}}
+function tradeWireItem(p){return tradeCleanItem(p,false)}
+function tradeSend(action,extra={}){const t=activeTrade||incomingTrade,mp=window.roubePetMultiplayer;if(!t||!mp?.isConnected?.())return false;return mp.sendTrade({action,tradeId:t.id,to:t.peerId,...extra})}
+function tradeButton(parent,text,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.addEventListener('click',fn);parent.append(b);return b}
+function renderTrade(){const panel=$('trade'),status=$('trade-status'),content=$('trade-content'),mp=window.roubePetMultiplayer;content.textContent='';if(panel.hidden)return;
+ if(incomingTrade&&!activeTrade){status.textContent=incomingTrade.peerName+' quer trocar um pet ou ovo com você.';const actions=document.createElement('div');actions.id='trade-actions';tradeButton(actions,'Aceitar troca',acceptTradeInvite);tradeButton(actions,'Recusar',declineTradeInvite);content.append(actions);return}
+ if(activeTrade){const t=activeTrade;status.textContent=t.stage==='inviting'?'Convite enviado para '+t.peerName+'. Aguardando resposta…':t.stage==='done'?'Troca concluída com '+t.peerName+'!':'Troca com '+t.peerName+'. Cada pessoa escolhe um pet ou ovo e confirma.';
+  const cards=document.createElement('div');cards.className='trade-card';const mine=document.createElement('span'),theirs=document.createElement('span');mine.textContent='Você oferece: '+(t.escrow?desc(t.escrow.item):'escolha um item abaixo');theirs.textContent=t.peerItem?'Parceiro oferece: '+desc(t.peerItem):'Parceiro oferece: aguardando escolha';cards.append(mine,theirs);content.append(cards);
+  if(t.stage==='inviting'){const actions=document.createElement('div');actions.id='trade-actions';tradeButton(actions,'Cancelar convite',()=>cancelTrade('Convite cancelado.'));content.append(actions);return}
+  if(t.stage==='active'&&!t.escrow){const items=document.createElement('div');items.id='trade-items';const entries=[];inv.forEach((p,i)=>entries.push({p,kind:'bag',i,label:'Inventário'}));me.slots.forEach((p,i)=>{if(p)entries.push({p,kind:'base',i,label:'Base · espaço '+(i+1)})});if(entries.length){entries.forEach(e=>{const row=document.createElement('div');row.className='trade-row';const label=document.createElement('span');label.textContent=e.label+' — '+desc(e.p);row.append(label);tradeButton(row,'Oferecer',()=>selectTradeItem(e.kind,e.i));items.append(row)})}else{const empty=document.createElement('p');empty.textContent='Você não tem pets nem ovos no inventário ou na base para oferecer.';items.append(empty)}content.append(items)}
+  if(t.stage==='active'){const actions=document.createElement('div');actions.id='trade-actions';if(t.escrow)tradeButton(actions,t.myReady?'Esperando confirmação…':'Trocar meu item',replaceTradeItem,t.myReady);tradeButton(actions,t.myReady?'Desfazer confirmação':'Confirmar troca',toggleTradeReady,!t.escrow||!t.peerItem);tradeButton(actions,'Cancelar troca',()=>cancelTrade('Troca cancelada.'));content.append(actions);if(t.peerReady&&!t.myReady){const note=document.createElement('p');note.textContent='A outra pessoa confirmou; confira as ofertas e confirme para concluir.';content.append(note)}}return}
+ if(!mp?.isConnected?.()){status.textContent='Para trocar pets e ovos, entre primeiro em uma sala online.';return}status.textContent='Escolha alguém da sala para iniciar uma troca. Moedas e upgrades não são transferidos.';const people=mp.getPeople?.()||[],self=mp.getUserId?.();const others=people.filter(p=>p.id!==self);if(!others.length){const empty=document.createElement('p');empty.textContent='Ninguém mais está nesta sala agora.';content.append(empty);return}others.forEach(p=>{const row=document.createElement('div');row.className='trade-row';const label=document.createElement('span');label.textContent=p.name+' · assento '+(p.seat+1);row.append(label);tradeButton(row,'Convidar',()=>startTrade(p));content.append(row)})}
+function openTrade(){['shop','trails','skins','index','adm','mxs','cfg'].forEach(id=>$(id).hidden=true);$('trade').hidden=false;renderTrade()}
+function declineTradeInvite(){if(!incomingTrade)return;const t=incomingTrade;window.roubePetMultiplayer?.sendTrade({action:'decline',tradeId:t.id,to:t.peerId});incomingTrade=null;if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=null;say('Convite de troca recusado.');renderTrade()}
+function acceptTradeInvite(){if(!incomingTrade)return;const t=incomingTrade;activeTrade={id:t.id,peerId:t.peerId,peerName:t.peerName,stage:'active',escrow:null,peerItem:null,myReady:false,peerReady:false,committed:false};incomingTrade=null;if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=setTimeout(()=>cancelTrade('A troca expirou.'),120000);tradeSend('join');renderTrade()}
+function startTrade(person){if(activeTrade||incomingTrade)return;const mp=window.roubePetMultiplayer;if(!mp?.isConnected?.()||!person?.id)return say('Entre numa sala online para trocar.');const id=mp.getUserId()+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);activeTrade={id,peerId:person.id,peerName:person.name,stage:'inviting',escrow:null,peerItem:null,myReady:false,peerReady:false,committed:false};if(!tradeSend('invite',{name:mp.getDisplayName?.()})){activeTrade=null;return say('Não foi possível enviar o convite.')}tradeTimer=setTimeout(()=>cancelTrade('O convite expirou.'),30000);renderTrade()}
+function selectTradeItem(kind,index){const t=activeTrade;if(!t||t.stage!=='active'||t.escrow||t.myReady)return;const item=kind==='base'?me.slots[index]:inv[index];if(!item)return;const wasEquipped=equip===item,copy={...item};delete copy.w;delete copy.u;const escrow={item:copy,origin:{kind,index},wasEquipped};if(kind==='base')me.slots[index]=null;else{inv.splice(index,1);if(wasEquipped)equip='bat'}t.escrow=escrow;t.myReady=false;t.peerReady=false;const wire=tradeWireItem(copy);if(!wire){restoreTradeEscrow(escrow,false);t.escrow=null;return}tradeSend('offer',{item:wire});barKey='';shopKey='';save();renderTrade()}
+function replaceTradeItem(){const t=activeTrade;if(!t?.escrow||t.myReady)return;restoreTradeEscrow(t.escrow,false);t.escrow=null;t.peerReady=false;tradeSend('offer_clear');barKey='';shopKey='';save();renderTrade()}
+function toggleTradeReady(){const t=activeTrade;if(!t||t.stage!=='active'||!t.escrow||!t.peerItem)return;t.myReady=!t.myReady;tradeSend(t.myReady?'ready':'unready',{ready:t.myReady});renderTrade();tryCommitTrade()}
+function cancelTrade(message='Troca cancelada.',notify=true){const t=activeTrade;if(t&&notify)tradeSend('cancel');if(t?.escrow)restoreTradeEscrow(t.escrow,false);activeTrade=null;if(incomingTrade&&notify)window.roubePetMultiplayer?.sendTrade({action:'decline',tradeId:incomingTrade.id,to:incomingTrade.peerId});incomingTrade=null;if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=null;barKey='';shopKey='';save();renderTrade();if(message)say(message,4)}
+function tryCommitTrade(){const t=activeTrade;if(!t||t.stage!=='active'||t.committed||!t.myReady||!t.peerReady||!t.escrow||!t.peerItem)return;const incoming=tradeCleanItem(t.peerItem);if(!incoming)return;t.committed=true;t.stage='done';inv.push(incoming);t.escrow=null;tradeSend('complete');save();barKey='';shopKey='';renderTrade();say('Troca concluída com '+t.peerName+'!',5);const id=t.id;if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=setTimeout(()=>{if(activeTrade?.id===id){activeTrade=null;tradeTimer=null;renderTrade()}},3500)}
+function receiveTradeMessage(p){if(!p||typeof p!=='object'||typeof p.tradeId!=='string'||p.tradeId.length>160||typeof p.sender!=='string')return;const mp=window.roubePetMultiplayer;if(!(mp?.getPeople?.()||[]).some(q=>q.id===p.sender))return;
+ if(p.action==='invite'){if(activeTrade||incomingTrade){mp.sendTrade({action:'decline',tradeId:p.tradeId,to:p.sender});return}incomingTrade={id:p.tradeId,peerId:p.sender,peerName:(mp.getPeople?.()||[]).find(q=>q.id===p.sender)?.name||'Jogador',stage:'incoming'};if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=setTimeout(()=>{if(incomingTrade?.id===p.tradeId)declineTradeInvite()},30000);$('trade').hidden=false;renderTrade();say('Você recebeu um convite de troca!',4);return}
+ if(incomingTrade&&incomingTrade.id===p.tradeId&&incomingTrade.peerId===p.sender&&p.action==='cancel'){incomingTrade=null;if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=null;renderTrade();return}
+ const t=activeTrade;if(!t||t.id!==p.tradeId||t.peerId!==p.sender)return;if(p.action==='join'&&t.stage==='inviting'){t.stage='active';if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=setTimeout(()=>cancelTrade('A troca expirou.'),120000);renderTrade()}
+ else if(p.action==='decline'&&t.stage==='inviting')cancelTrade(t.peerName+' recusou o convite.',false);
+ else if(p.action==='offer'&&t.stage==='active'){const item=tradeCleanItem(p.item);if(!item)return;t.peerItem=item;t.myReady=false;t.peerReady=false;renderTrade()}
+ else if(p.action==='offer_clear'&&t.stage==='active'){t.peerItem=null;t.peerReady=false;t.myReady=false;renderTrade()}
+ else if(p.action==='ready'&&t.stage==='active'){t.peerReady=true;renderTrade();tryCommitTrade()}
+ else if(p.action==='unready'&&t.stage==='active'){t.peerReady=false;renderTrade()}
+ else if(p.action==='cancel')cancelTrade(t.peerName+' cancelou a troca.',false);
+ else if(p.action==='complete'&&t.stage==='active')tryCommitTrade()}
+window.addEventListener('roube-pet-trade',e=>receiveTradeMessage(e.detail));
+window.addEventListener('roube-pet-roster',e=>{const d=e.detail||{},people=Array.isArray(d.people)?d.people:[];if(activeTrade&&!people.some(p=>p.id===activeTrade.peerId))cancelTrade('O outro jogador saiu da sala; a troca foi cancelada.',false);if(incomingTrade&&!people.some(p=>p.id===incomingTrade.peerId)){incomingTrade=null;if(tradeTimer)clearTimeout(tradeTimer);tradeTimer=null;renderTrade()} });
+function addTradeItem(kind,index){const t=activeTrade;if(!t?.escrow)return;selectTradeItem(kind,index)}
+function addTradeButton(){const b=document.createElement('button');b.id='btrade';b.type='button';b.title='Trocar pets e ovos';b.setAttribute('aria-label','Abrir trocas');b.textContent='🤝';b.addEventListener('click',openTrade);$('app').append(b);$('trade-close').addEventListener('click',()=>{if(activeTrade)cancelTrade('Troca cancelada.');else if(incomingTrade)declineTradeInvite();else $('trade').hidden=true});}
 function sell(p){return [sure===p?'Confirmar $'+fmt(price(p)):'Vender',()=>{if(sure!==p){sure=p;return}
  let i=me.slots.indexOf(p);if(i>=0)me.slots[i]=null;else{i=inv.indexOf(p);if(i<0)return;inv.splice(i,1)}
  if(equip===p)equip=null;earn(me,price(p));sure=null;say('Vendeu '+petName(p)+' por $'+fmt(price(p)))}]}
@@ -1421,6 +1472,7 @@ fullscreenButton.id='bfs';fullscreenButton.type='button';fullscreenButton.title=
 fullscreenButton.setAttribute('aria-label','Ativar tela cheia');
 fullscreenButton.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
 document.querySelector('#app').append(fullscreenButton);
+addTradeButton();
 function updateFullscreenButton(){const active=!!document.fullscreenElement;fullscreenButton.setAttribute('aria-label',active?'Sair da tela cheia':'Ativar tela cheia');fullscreenButton.title=active?'Sair da tela cheia':'Tela cheia'}
 fullscreenButton.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else say('Este navegador não oferece tela cheia por botão.')}catch(_){say('Não foi possível alterar a tela cheia neste navegador.')}});
 document.addEventListener('fullscreenchange',updateFullscreenButton);

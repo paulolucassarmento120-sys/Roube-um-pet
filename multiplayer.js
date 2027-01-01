@@ -37,6 +37,11 @@
       roomChannel.send({ type: 'broadcast', event: 'base', payload: { ...payload, sender: userId } });
       return true;
     },
+    sendTrade(payload) {
+      if (!roomChannel || !payload || typeof payload !== 'object') return false;
+      roomChannel.send({ type: 'broadcast', event: 'trade', payload: { ...payload, sender: userId } });
+      return true;
+    },
     getUserId() { return roomChannel ? userId : ''; },
     getDisplayName() { return roomChannel ? displayName : ''; },
     getSeat() { return roomChannel ? seat : 0; },
@@ -196,6 +201,10 @@
     channel.on('broadcast', { event: 'base' }, ({ payload }) => {
       if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
       window.dispatchEvent(new CustomEvent('roube-pet-base', { detail: payload }));
+    });
+    channel.on('broadcast', { event: 'trade' }, ({ payload }) => {
+      if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
+      window.dispatchEvent(new CustomEvent('roube-pet-trade', { detail: payload }));
     });
     channel.on('presence', { event: 'sync' }, updatePeople);
     channel.on('presence', { event: 'join' }, updatePeople);
