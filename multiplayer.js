@@ -25,7 +25,14 @@
       roomChannel.send({ type: 'broadcast', event: 'egg', payload: { ...payload, sender: userId } });
       return true;
     },
+    sendWorld(payload) {
+      if (!roomChannel || !payload || typeof payload !== 'object') return false;
+      roomChannel.send({ type: 'broadcast', event: 'world', payload: { ...payload, sender: userId } });
+      return true;
+    },
     getUserId() { return roomChannel ? userId : ''; },
+    isConnected() { return !!roomChannel; },
+    isWorldAuthority() { return !!roomChannel && !!userId && userId === hostUserId; },
   };
 
   const inputName = $mp('mp-name');
@@ -90,6 +97,7 @@
     const unique = new Map(people.map((p) => [p.id, p]));
     roomPeople = [...unique.values()];
     const presentIds = new Set(roomPeople.map((p) => p.id));
+    if (!presentIds.has(hostUserId) && presentIds.size) hostUserId = [...presentIds].sort()[0];
     for (const id of remotes.keys()) if (!presentIds.has(id)) removeRemote(id);
     const list = roomPeople.map((p) => p.id === userId ? `${p.name} (você)` : p.name).join(' · ');
     membersEl.textContent = list || 'Conectando participantes…';
@@ -170,6 +178,10 @@
       if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
       window.dispatchEvent(new CustomEvent('roube-pet-egg', { detail: payload }));
     });
+    channel.on('broadcast', { event: 'world' }, ({ payload }) => {
+      if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
+      window.dispatchEvent(new CustomEvent('roube-pet-world', { detail: payload }));
+    });
     channel.on('presence', { event: 'sync' }, updatePeople);
     channel.on('presence', { event: 'join' }, updatePeople);
     channel.on('presence', { event: 'leave' }, updatePeople);
@@ -208,6 +220,7 @@
 
     updatePeople();
     window.roubePetMultiplayer.sendEgg({ action: 'snapshot_request' });
+    window.roubePetMultiplayer.sendWorld({ action: 'request' });
     heartbeatTimer = setInterval(async () => {
       if (roomCode) await db.rpc('roube_pet_touch_room', { p_room_code: roomCode });
     }, 30000);
@@ -313,7 +326,7 @@
   inputCode.addEventListener('keydown', (event) => { if (event.key === 'Enter') $mp('mp-join').click(); });
 
   document.querySelector('#play').addEventListener('click', () => {
-    if (roomChannel) setStatus('Jogando na sala ' + roomCode + '. Movimentos compartilhados em tempo real.');
+    if (roomChannel) setStatus('Jogando na sala ' + roomCode + '. Avatares, eventos e dia/noite sincronizados.');
   });
 
   window.addEventListener('pagehide', () => {

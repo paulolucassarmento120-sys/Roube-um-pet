@@ -9,7 +9,7 @@ Jogo 3D de navegador feito com HTML, JavaScript e Three.js. O projeto pode ser s
 3. Seus amigos informam o nome, digitam o código e tocam em **Entrar**.
 4. Quando todos estiverem conectados, cada pessoa toca em **Jogar**.
 
-O multiplayer compartilha presença, posição, direção e indicação de ovo carregado dos avatares. Ovos criados pelo painel administrativo enquanto se está em uma sala são exibidos para os demais participantes; spawn, coleta, devolução e remoção desses ovos são replicados. Os ovos normais do mapa, guardiões, dinheiro, pets, inventário e progresso continuam individuais nesta versão. As salas aceitam até seis jogadores e expiram após seis horas sem atividade.
+O multiplayer compartilha presença, posição, direção e indicação de ovo carregado dos avatares. Eventos administrativos e o ciclo dia/noite são sincronizados para todos na sala, com o anfitrião coordenando o relógio. Ovos criados pelo painel administrativo enquanto se está em uma sala são exibidos para os demais participantes; spawn, coleta, devolução e remoção desses ovos são replicados. Os ovos normais do mapa, guardiões, dinheiro, pets, inventário e progresso continuam individuais nesta versão. As salas aceitam até seis jogadores e expiram após seis horas sem atividade.
 
 ## Executar localmente
 

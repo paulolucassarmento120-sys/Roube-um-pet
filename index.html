@@ -108,7 +108,7 @@ header{flex-direction:column;align-items:flex-start!important;right:auto!importa
 <p>Na esteira, do lado de fora da sua base, você ganha +2 de velocidade por segundo. Melhore para +4, +8, +16…</p>
 <p>Use o bastão (🏏 ou tecla F). À noite a área dos ovos fecha por 15s. Ovos maiores rendem mais e demoram mais. Secreto: o Ovo do Vazio tem 0,1% de chance.</p>
 <p>Os adversários são do computador. No celular: lado esquerdo anda, lado direito gira a câmera, dois dedos dão zoom. No PC: WASD ou setas, arraste o mouse para girar, rodinha para zoom, espaço para pular.</p>
-<div id="mp-panel"><b>Jogar online (até 6 pessoas)</b><input id="mp-name" maxlength="20" placeholder="Seu nome (2 a 20 caracteres)" autocomplete="nickname"><input id="mp-code" maxlength="6" placeholder="Código da sala" autocomplete="off" autocapitalize="characters"><div class="mp-row"><button id="mp-create" type="button">Criar sala</button><button id="mp-join" type="button">Entrar</button></div><div class="mp-row"><button id="mp-copy" type="button" hidden>Copiar código</button><button id="mp-leave" type="button" hidden>Sair da sala</button></div><p id="mp-status" role="status">Crie uma sala ou digite o código que seu amigo compartilhou.</p><p id="mp-members"></p><small>Avatares e ovos spawnados são compartilhados na sala. Ovos normais, economia e progresso continuam individuais.</small></div>
+<div id="mp-panel"><b>Jogar online (até 6 pessoas)</b><input id="mp-name" maxlength="20" placeholder="Seu nome (2 a 20 caracteres)" autocomplete="nickname"><input id="mp-code" maxlength="6" placeholder="Código da sala" autocomplete="off" autocapitalize="characters"><div class="mp-row"><button id="mp-create" type="button">Criar sala</button><button id="mp-join" type="button">Entrar</button></div><div class="mp-row"><button id="mp-copy" type="button" hidden>Copiar código</button><button id="mp-leave" type="button" hidden>Sair da sala</button></div><p id="mp-status" role="status">Crie uma sala ou digite o código que seu amigo compartilhou.</p><p id="mp-members"></p><small>Avatares, ovos spawnados, eventos e dia/noite são compartilhados. Economia e progresso continuam individuais.</small></div>
 <button id="play" disabled>Carregando…</button></div><div id="mp-badge" hidden><span id="mp-badge-text"></span><button id="mp-leave-live" type="button" hidden>Sair</button></div></div>
 <button id="bj">⬆ Pular</button><button id="bb">🏏 Bater</button><button id="bd" hidden>✋ Soltar ovo</button><button id="bg" hidden><span id="bgt">🥚 Segure para pegar</span></button>
 </div>
@@ -769,7 +769,13 @@ function wander(a,p,i,dt){const w=p.w||(p.w=Object.assign(slotPos(a,i),{wait:Mat
  if(w.wait>0){w.wait-=dt;return}
  if(!w.to)w.to={x:a.hx+(Math.random()*26-13),z:a.hz-13+Math.random()*26};
  toward(w,w.to,PACE[gait(p)],dt);if(dist(w,w.to)<.2){w.to=null;w.wait=1.5+Math.random()*3.5}}
-function setEvent(k){event=k;eventT=k?180:0;say(k?'EVENTO '+EV[k].n.toUpperCase()+'! Ovos pegos agora rendem x'+EV[k].m:'O evento acabou',6)}
+const worldSend=payload=>window.roubePetMultiplayer?.sendWorld(payload)||false;
+function applyWorldMessage(data){if(!data||typeof data!=='object')return;const mp=window.roubePetMultiplayer;
+ if(data.action==='request'){if(mp?.isWorldAuthority?.())worldSend({action:'state',to:data.sender,night,cycle,event,eventT});return}
+ if(data.action==='state'||data.action==='night'){if(typeof data.night==='boolean'){if(data.night!==night)setNight(data.night,false,data.cycle);else if(Number.isFinite(data.cycle))cycle=Math.max(.1,Math.min(night?15:90,data.cycle))}}
+ if(data.action==='state'||data.action==='event'){const k=EV[data.event]?data.event:null;setEvent(k,false,data.eventT)}}
+window.addEventListener('roube-pet-world',event=>applyWorldMessage(event.detail));
+function setEvent(k,broadcast=true,duration=180){event=EV[k]?k:null;eventT=event?Math.max(0,Math.min(180,Number.isFinite(duration)?duration:180)):0;say(event?'EVENTO '+EV[event].n.toUpperCase()+'! Ovos pegos agora rendem x'+EV[event].m:'O evento acabou',6);if(broadcast)worldSend({action:'event',event,eventT})}
 function drawEquip(){const it=equip&&equip!=='bat'?equip:null,egg=it&&it.left>0&&!me.carry,pet=it&&it.left<=0;
  batG.visible=equip==='bat'&&!me.carry;$('bb').hidden=equip!=='bat';
  if(egg){show(me.held,'q'+it.z+'-'+it.k,it.z,false,it.k,it.m);me.held.scale.setScalar(sz(it).sc*.8)}
@@ -795,17 +801,17 @@ function grab(dt){let best=null,bd=1e9;
  if(best!==target){target=best;prog=0}
  if(target&&(holding||keys.KeyE)){prog+=dt;if(prog>=1){take(me,target);target=null;prog=0;holding=false}}else prog=0;
  const b=$('bg');b.hidden=!target;b.style.setProperty&&b.style.setProperty('--p',prog)}
-function setNight(on){night=on;cycle=on?15:90;
+function setNight(on,broadcast=true,remaining=null){night=!!on;cycle=Number.isFinite(remaining)?Math.max(.1,Math.min(night?15:90,remaining)):night?15:90;
  if(on){actors.forEach(a=>{if(a.z<-12){giveBack(a);a.z=-8;a.x=clamp(a.x,-20,20)}a.goal=null});say('Anoiteceu! A barreira fechou e os ovos chocam 30x mais rápido',5)}
  else{drop(e=>e.temp&&e.wait<1e8);const held=new Set(actors.map(a=>a.carry&&a.carry.egg));const has=new Set(eggs.filter(e=>held.has(e)).map(e=>e.k));
   eggs.forEach(e=>{if(held.has(e)||!eggOwnedHere(e))return;let k=roll();if(k>=3){if(has.has(k))k=2;else has.add(k)}e.k=k;e.s=k>=3?1:rollS();e.m=rollM();e.wait=0;e.keep=false;if(e.netId)eggSend({action:'update',egg:eggWire(e)})});
-  const v=eggs.filter(e=>e.k>=3&&!held.has(e)).sort((a,b)=>b.k-a.k)[0];say(v?'Amanheceu! '+SEC[v.k].egg.toUpperCase()+' na zona '+Z[v.z].nome+'!':'Amanheceu! Ovos novos no mapa',v?8:4)}}
+  const v=eggs.filter(e=>e.k>=3&&!held.has(e)).sort((a,b)=>b.k-a.k)[0];say(v?'Amanheceu! '+SEC[v.k].egg.toUpperCase()+' na zona '+Z[v.z].nome+'!':'Amanheceu! Ovos novos no mapa',v?8:4)}if(broadcast)worldSend({action:'night',night,cycle})}
 let cool=0;
 function swing(){if(!run||cool>0||me.stun>0||equip!=='bat'||me.carry)return;cool=.8;me.swing=.35;let hit=0;
  actors.slice(1).forEach(a=>{const d=dist(me,a);if(d>4.8)return;hit++;const had=!!a.carry;giveBack(a);a.stun=1.8;a.goal=null;
   a.x+=(a.x-me.x)/(d||1)*3;a.z+=(a.z-me.z)/(d||1)*3;say(had?a.nome+' largou o ovo!':'Você acertou '+a.nome+'!')});
  guards.forEach(q=>{if(dist(me,q)<5.5){q.stun=2.5;hit++;say('Guardião tonto!')}})}
-function update(dt){T+=dt;cool-=dt;me.swing-=dt;cycle-=dt;if(cycle<=0)setNight(!night);if(event){eventT-=dt;if(eventT<=0)setEvent(null)}msgT-=dt;popT-=dt;if(popT<=0)$('pop').textContent='';if(msgT<=0)$('msg').textContent='';
+function update(dt){T+=dt;cool-=dt;me.swing-=dt;const mp=window.roubePetMultiplayer,worldAuthority=!mp?.isConnected?.()||mp.isWorldAuthority();if(worldAuthority){cycle-=dt;if(cycle<=0)setNight(!night);if(event){eventT-=dt;if(eventT<=0)setEvent(null)}}msgT-=dt;popT-=dt;if(popT<=0)$('pop').textContent='';if(msgT<=0)$('msg').textContent='';
  actors.forEach(a=>{a.stun-=dt;a.rest-=dt;
   if(a.vy||a.jy>0){a.jy+=a.vy*dt;a.vy-=(event==='gravity'?9:32)*dt;if(a.jy<=0){a.jy=0;a.vy=0;a.rest=.6}}
   a.slots.forEach((p,si)=>{if(!p)return;if(p.left<=0)wander(a,p,si,dt);if(p.left>0){p.left-=dt*(night?30:1);if(p.left<=0&&p.k===4)p.k=rollBox();if(p.left<=0&&a===me){say('Nasceu: '+petName(p)+'! +$'+val(p)+'/s');if(p.z===3&&!won){won=true;say('VOCÊ VENCEU! Bicho das Estrelas!',7)}}}else earn(a,val(p)*dt)});
