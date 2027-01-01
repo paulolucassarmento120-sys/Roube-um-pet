@@ -108,7 +108,7 @@ header{flex-direction:column;align-items:flex-start!important;right:auto!importa
 <p>Na esteira, do lado de fora da sua base, você ganha +2 de velocidade por segundo. Melhore para +4, +8, +16…</p>
 <p>Use o bastão (🏏 ou tecla F). À noite a área dos ovos fecha por 15s. Ovos maiores rendem mais e demoram mais. Secreto: o Ovo do Vazio tem 0,1% de chance.</p>
 <p>Os adversários são do computador. No celular: lado esquerdo anda, lado direito gira a câmera, dois dedos dão zoom. No PC: WASD ou setas, arraste o mouse para girar, rodinha para zoom, espaço para pular.</p>
-<div id="mp-panel"><b>Jogar online (até 6 pessoas)</b><input id="mp-name" maxlength="20" placeholder="Seu nome (2 a 20 caracteres)" autocomplete="nickname"><input id="mp-code" maxlength="6" placeholder="Código da sala" autocomplete="off" autocapitalize="characters"><div class="mp-row"><button id="mp-create" type="button">Criar sala</button><button id="mp-join" type="button">Entrar</button></div><div class="mp-row"><button id="mp-copy" type="button" hidden>Copiar código</button><button id="mp-leave" type="button" hidden>Sair da sala</button></div><p id="mp-status" role="status">Crie uma sala ou digite o código que seu amigo compartilhou.</p><p id="mp-members"></p><small>Movimentos e avatares são compartilhados. Ovos, economia e progresso continuam individuais nesta versão.</small></div>
+<div id="mp-panel"><b>Jogar online (até 6 pessoas)</b><input id="mp-name" maxlength="20" placeholder="Seu nome (2 a 20 caracteres)" autocomplete="nickname"><input id="mp-code" maxlength="6" placeholder="Código da sala" autocomplete="off" autocapitalize="characters"><div class="mp-row"><button id="mp-create" type="button">Criar sala</button><button id="mp-join" type="button">Entrar</button></div><div class="mp-row"><button id="mp-copy" type="button" hidden>Copiar código</button><button id="mp-leave" type="button" hidden>Sair da sala</button></div><p id="mp-status" role="status">Crie uma sala ou digite o código que seu amigo compartilhou.</p><p id="mp-members"></p><small>Avatares e ovos spawnados são compartilhados na sala. Ovos normais, economia e progresso continuam individuais.</small></div>
 <button id="play" disabled>Carregando…</button></div><div id="mp-badge" hidden><span id="mp-badge-text"></span><button id="mp-leave-live" type="button" hidden>Sair</button></div></div>
 <button id="bj">⬆ Pular</button><button id="bb">🏏 Bater</button><button id="bd" hidden>✋ Soltar ovo</button><button id="bg" hidden><span id="bgt">🥚 Segure para pegar</span></button>
 </div>
@@ -570,7 +570,7 @@ function store(a,it){let i=a.slots.indexOf(null);
  if(a===me){inv.push(it);equip=it;say(it.left>0?'Ovo na mão! Toque no chão da sua base para chocar':'Pet na mão! Toque na sua base para soltar',5);return}
  if(i<0){let w=0;a.slots.forEach((p,k)=>{if(val(p)<val(a.slots[w]))w=k});const low=val(a.slots[w])<val(it);earn(a,val(low?a.slots[w]:it)*10);if(low)a.slots[w]=it;if(a===me)say('Ninhos cheios: o mais fraco foi vendido')}
  else a.slots[i]=it}
-function giveBack(a){const c=a.carry;if(!c)return;a.carry=null;c.egg.wait=3;c.egg.keep=c.egg.k>=3||!!c.egg.temp}
+function giveBack(a){const c=a.carry;if(!c)return;a.carry=null;c.egg.wait=3;c.egg.keep=c.egg.k>=3||!!c.egg.temp;if(a===me&&c.egg.netId)eggSend({action:'return',eggId:c.egg.netId,wait:3})}
 function save(){if(!me)return;const pets=me.slots.filter(Boolean),bag=inv,eq=equip==='bat'?-1:inv.indexOf(equip),au=auto;
  try{localStorage.setItem(KEY,JSON.stringify({mySkin,mySkins,dex:[...dex],rich,owned,trail,bag,eq,au,coins:me.coins,lvl:me.lvl,tr:me.tr,tl:me.tl,won,pets:pets.slice(0,12),bots:actors.slice(1).map(a=>({c:Math.floor(a.coins),l:a.lvl,p:a.slots.map(x=>x&&{...x})}))}))}catch(e){}}
 function reset(load){owned=[];trail=-1;inv=[];equip='bat';auto=true;night=false;cycle=90;drop(e=>e.temp);let s=null;if(load)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -630,8 +630,25 @@ g=>{const b=0x2f6fd0,n=0x17264f,y=0xf2c14a,w=0xffffff,e=0x8fefff,legs=[],arms=[]
  [-1,1].forEach(x=>{lit(box(head,e,.4,.2,.08,x*.38,.05,.84),e);tilt(box(head,y,.95,.24,.18,x*.45,.38,.82),0,0,x*.22);ball(head,y,.4,x*.95,0,0,.6,1,1);tilt(box(head,y,.18,1,.28,x*1.02,.85,0),0,0,-x*.22)});
  const cape=joint(g,0,4.2,-.8);tilt(box(cape,n,2.8,3.3,.15,0,-1.55,-.35),.22);[[-.8,-1],[.6,-2],[-.3,-2.6],[.9,-.7],[0,-1.6]].forEach(([x,yy])=>lit(box(cape,w,.12,.12,.05,x,yy,-.44+yy*.22),w));
  return{legs,arms,cape}}];
-function addEgg(i,k,x,z0,temp){const e={z:i,k,x,z0,wait:0,temp,s:k>=3?1:rollS(),m:rollM()};const h=e.h=new THREE.Group();h.position.set(x,0,z0);scene.add(h);ball(h,0x6b4423,1.3,0,.1,0,1,.35,1);e.holder=new THREE.Group();h.add(e.holder);show(e.holder,'e'+i+'-'+k,i,false,k);e.tag=label(h,' ',4.8,null,5.5);eggs.push(e);return e}
-function drop(test){eggs=eggs.filter(e=>{if(!test(e))return true;scene.remove(e.h);return false})}
+function addEgg(i,k,x,z0,temp,opts={}){const e={z:i,k,x,z0,wait:0,temp,s:SZ[opts.s]?opts.s:k>=3?1:rollS(),m:opts.m===undefined?rollM():opts.m,netId:opts.id||null,netOwner:opts.owner||null};const h=e.h=new THREE.Group();h.position.set(x,0,z0);scene.add(h);ball(h,0x6b4423,1.3,0,.1,0,1,.35,1);e.holder=new THREE.Group();h.add(e.holder);show(e.holder,'e'+i+'-'+k,i,false,k);e.tag=label(h,' ',4.8,null,5.5);eggs.push(e);return e}
+const eggWire=e=>({id:e.netId,owner:e.netOwner,z:e.z,k:e.k,x:e.x,z0:e.z0,s:e.s,m:e.m});
+const eggSend=payload=>window.roubePetMultiplayer?.sendEgg(payload)||false;
+const eggOwnedHere=e=>!e.netId||!e.netOwner||e.netOwner===window.roubePetMultiplayer?.getUserId?.();
+function addSyncedEgg(data,owner){if(!data||typeof data.id!=='string'||data.id.length>120||!Number.isInteger(data.z)||!Z[data.z]||!Number.isInteger(data.k)||!RAR[data.k]||!Number.isFinite(data.x)||Math.abs(data.x)>60||!Number.isFinite(data.z0)||Math.abs(data.z0)>650||!Number.isInteger(data.s)||!SZ[data.s]||(data.m!==null&&typeof data.m!=='string'))return null;let e=eggs.find(q=>q.netId===data.id);if(e)return e;e=addEgg(data.z,data.k,data.x,data.z0,true,{id:data.id,owner:data.owner||owner,s:data.s,m:addMut(data.m)});return e}
+function receiveEggMessage(data){if(!data||typeof data!=='object')return;
+ if(data.action==='spawn'){addSyncedEgg(data.egg,data.sender);return}
+ if(data.action==='spawn_batch'){if(Array.isArray(data.eggs))data.eggs.slice(0,50).forEach(item=>addSyncedEgg(item,data.sender));return}
+ if(data.action==='snapshot_request'){const items=eggs.filter(e=>e.netId&&e.wait<=0).map(eggWire);eggSend({action:'snapshot',to:data.sender,eggs:items});return}
+ if(data.action==='snapshot'){if(!Array.isArray(data.eggs))return;data.eggs.slice(0,100).forEach(item=>addSyncedEgg(item,data.sender));return}
+ if(data.action==='clear'){drop(e=>e.netId&&e.temp&&e.wait<=0,false);return}
+ if(data.action==='remove_batch'){if(Array.isArray(data.ids)){const ids=new Set(data.ids.filter(id=>typeof id==='string'));drop(e=>ids.has(e.netId),false)}return}
+ const e=eggs.find(q=>q.netId===data.eggId);if(!e)return;
+ if(data.action==='take'){e.wait=1e9;e.takenBy=data.sender}
+ else if(data.action==='return'){e.wait=Math.max(.1,Math.min(10,Number(data.wait)||3));e.keep=true;e.takenBy=null}
+ else if(data.action==='remove')drop(q=>q===e,false);
+ else if(data.action==='update'&&data.egg){const item=data.egg;if(Number.isInteger(item.k)&&RAR[item.k]&&SZ[item.s]&&(item.m===null||typeof item.m==='string')){e.k=item.k;e.s=item.s;e.m=addMut(item.m)}}}
+window.addEventListener('roube-pet-egg',event=>receiveEggMessage(event.detail));
+function drop(test,sync=true){const removed=[];eggs=eggs.filter(e=>{if(!test(e))return true;if(e.netId)removed.push(e.netId);scene.remove(e.h);return false});if(sync&&removed.length)eggSend({action:'remove_batch',ids:removed})}
 // cada nível: nome, plataforma, fita, listras, estrutura
 const BELTS=[['Básica',0x35305c,0x21163a,0x8a86b5,0x9a9a9a],['Grama',0x3f7d3a,0x1d3a1b,0x8fe06a,0x55c94a],['Água',0x1f5f9e,0x0f2c52,0x6ee7ff,0x3b9cff],['Roxa',0x5b2a9e,0x2a1150,0xc58bff,0xa855f7],['Elétrica',0x3a3a44,0x17171f,0xffe14d,0xffd83b],
  ['Lava',0x5a1a10,0x2a0a06,0xff7a1a,0xff4a1a],['Gelo',0xbfe9ff,0x4f8fc0,0xffffff,0x9fe4ff],['Ouro',0xd9a514,0x7a5a08,0xfff0a0,0xffc531],['Diamante',0xe8fbff,0x2fb8c9,0xffffff,0x4dfff0],['Vazio',0x140825,0x05020c,0xd436ff,0x7a1fd0]];
@@ -771,7 +788,7 @@ function drawEvent(){barrier.visible=night;hemi.intensity=night?.4:.85;sunL.inte
   parts.forEach((q,n)=>{q.visible=!!e;if(!e)return;q.material=glow(e.part[n%2],1);const f=q.children[0];f.visible=n%3===0&&(event==='lava'||event==='gravity');if(f.visible)f.material=fxMat(event==='lava'?'fxfire':'fxvoid')});symbol.visible=event==='yin'}
  if(event)parts.forEach((q,n)=>{const h=(((n*7.3+T*EV[event].dir)%30)+30)%30;q.position.set(me.x+(n*37%61)-30,h,me.z+(n*23%47)-32);q.rotation.set(T+n,T,0)});
  if(symbol.visible)symbol.position.set(me.x,24,me.z-75)}
-function take(a,e){e.wait=1e9;a.carry={it:{z:e.z,k:e.k,left:hatch(e.z,e.k)*SZ[e.s].t,m:addMut(e.m,event),s:e.s},egg:e};a.goal=null;if(a===me)say((e.k>=3?'VOCÊ PEGOU: '+SEC[e.k].egg.toUpperCase()+'! CORRE!':'Pegou o Ovo '+EGGNAMES[e.z][e.k]+'! CORRE!')+(SZ[e.s].slow<1?' Ovo '+SZ[e.s].n+' pesado: −'+Math.round((1-SZ[e.s].slow)*100)+'% de velocidade':''),e.k>=3?5:2.8)}
+function take(a,e){e.wait=1e9;a.carry={it:{z:e.z,k:e.k,left:hatch(e.z,e.k)*SZ[e.s].t,m:addMut(e.m,event),s:e.s},egg:e};a.goal=null;if(a===me){if(e.netId)eggSend({action:'take',eggId:e.netId});say((e.k>=3?'VOCÊ PEGOU: '+SEC[e.k].egg.toUpperCase()+'! CORRE!':'Pegou o Ovo '+EGGNAMES[e.z][e.k]+'! CORRE!')+(SZ[e.s].slow<1?' Ovo '+SZ[e.s].n+' pesado: −'+Math.round((1-SZ[e.s].slow)*100)+'% de velocidade':''),e.k>=3?5:2.8)}}
 let holding=false,prog=0,target=null;
 function grab(dt){let best=null,bd=1e9;
  if(!me.carry&&me.stun<=0)eggs.forEach(e=>{const d=Math.hypot(me.x-e.x,me.z-e.z0);if(e.wait<=0&&d<2.4+SZ[e.s].sc&&d<bd){best=e;bd=d}});
@@ -781,7 +798,7 @@ function grab(dt){let best=null,bd=1e9;
 function setNight(on){night=on;cycle=on?15:90;
  if(on){actors.forEach(a=>{if(a.z<-12){giveBack(a);a.z=-8;a.x=clamp(a.x,-20,20)}a.goal=null});say('Anoiteceu! A barreira fechou e os ovos chocam 30x mais rápido',5)}
  else{drop(e=>e.temp&&e.wait<1e8);const held=new Set(actors.map(a=>a.carry&&a.carry.egg));const has=new Set(eggs.filter(e=>held.has(e)).map(e=>e.k));
-  eggs.forEach(e=>{if(held.has(e))return;let k=roll();if(k>=3){if(has.has(k))k=2;else has.add(k)}e.k=k;e.s=k>=3?1:rollS();e.m=rollM();e.wait=0;e.keep=false});
+  eggs.forEach(e=>{if(held.has(e)||!eggOwnedHere(e))return;let k=roll();if(k>=3){if(has.has(k))k=2;else has.add(k)}e.k=k;e.s=k>=3?1:rollS();e.m=rollM();e.wait=0;e.keep=false;if(e.netId)eggSend({action:'update',egg:eggWire(e)})});
   const v=eggs.filter(e=>e.k>=3&&!held.has(e)).sort((a,b)=>b.k-a.k)[0];say(v?'Amanheceu! '+SEC[v.k].egg.toUpperCase()+' na zona '+Z[v.z].nome+'!':'Amanheceu! Ovos novos no mapa',v?8:4)}}
 let cool=0;
 function swing(){if(!run||cool>0||me.stun>0||equip!=='bat'||me.carry)return;cool=.8;me.swing=.35;let hit=0;
@@ -804,13 +821,13 @@ function update(dt){T+=dt;cool-=dt;me.swing-=dt;cycle-=dt;if(cycle<=0)setNight(!
   if(a.z<-14&&Math.abs(a.x)>20){if(a.lz>=-14)a.z=-14;else a.x=clamp(a.x,-20,20)}if(night&&a.z<-12)a.z=-12;a.lz=a.z;
   const on=!a.carry&&a.jy===0&&onBelt(a);if(on){a.tick+=dt;if(a.tick>=1){a.tick-=1;a.tr+=gain(a);if(a===me){$('pop').textContent='+'+fmt(gain(a)*boost(a));popT=.7}}}a.run=on;if(a!==me)a.tr+=dt*1.5;
   if(!a.carry){
-   const e=a!==me&&eggs.find(e=>e.wait<=0&&e.k<3&&Math.hypot(a.x-e.x,a.z-e.z0)<2);
+   const e=a!==me&&eggs.find(e=>!e.netId&&e.wait<=0&&e.k<3&&Math.hypot(a.x-e.x,a.z-e.z0)<2);
    if(e)take(a,e)}
-  else if(inBase(a,a)){const c=a.carry;a.carry=null;c.egg.wait=6;store(a,c.it);if(a===me)save()}
+  else if(inBase(a,a)){const c=a.carry;a.carry=null;c.egg.wait=6;if(a===me&&c.egg.netId)eggSend({action:'remove',eggId:c.egg.netId});store(a,c.it);if(a===me)save()}
  });
  grab(dt);
  drop(e=>e.temp&&!e.keep&&e.wait>0&&e.wait<=dt);
- eggs.forEach(e=>{if(e.wait>0){e.wait-=dt;if(e.wait<=0){if(e.keep)e.keep=false;else{let k=roll();if(k>=3&&eggs.some(o=>o!==e&&o.k===k&&(o.wait<=0||o.wait>100)))k=2;e.k=k;e.s=k>=3?1:rollS();e.m=rollM();if(k>=3)say('Apareceu: '+SEC[k].egg.toUpperCase()+' na zona '+Z[e.z].nome+'!',8)}}}});
+ eggs.forEach(e=>{if(e.wait>0){e.wait-=dt;if(e.wait<=0){if(e.keep)e.keep=false;else if(eggOwnedHere(e)){let k=roll();if(k>=3&&eggs.some(o=>o!==e&&o.k===k&&(o.wait<=0||o.wait>100)))k=2;e.k=k;e.s=k>=3?1:rollS();e.m=rollM();if(e.netId)eggSend({action:'update',egg:eggWire(e)});if(k>=3)say('Apareceu: '+SEC[k].egg.toUpperCase()+' na zona '+Z[e.z].nome+'!',8)}}}});
  if(!frozen)guards.forEach(q=>{const d=Z[q.i],top=zTop(q.i);q.stun-=dt;if(q.stun>0){q.al.visible=false;return}let best=null;
   actors.forEach(a=>{if(a.carry&&a.carry.egg.z===q.i&&a.z<=-14&&(!best||dist(q,a)<dist(q,best)))best=a});
   q.al.visible=!!best;toward(q,best||{x:Math.sin(T*.5+q.i*2)*15,z:top-70},best?chase(best,d.sp):4,dt);
@@ -857,12 +874,13 @@ $('login').onsubmit=e=>{e.preventDefault();if(hashPw($('pw').value)===PW){admin=
 const ADMIN={
  night(){setNight(!night)},
  yin(){setEvent('yin')},gravity(){setEvent('gravity')},lava(){setEvent('lava')},stop(){setEvent(null)},
- skins(){rich=true;mySkins=[0,1,2,4];save();say('Todas as skins liberadas')},
- money(){me.coins+=1e6;say('+$1M')},
- speed(){me.tr+=1000;say('+1K de velocidade')},
- spawn(){const [z,k]=$('egg').value.split('-').map(Number),n=clamp(parseInt($('qty').value,10)||1,1,50);$('qty').value=n;
-  if(eggs.filter(e=>e.temp).length+n>100)return say('Muitos ovos no mapa. Limpe antes.');
-  for(let c=0;c<n;c++){const e=addEgg(z,k,Math.random()*34-17,zTop(z)-8-Math.random()*124,true);if($('size').value!=='')e.s=+$('size').value}
+	 skins(){rich=true;mySkins=[0,1,2,4];save();say('Todas as skins liberadas')},
+	 money(){me.coins+=1e6;say('+$1M')},
+	 speed(){me.tr+=1000;say('+1K de velocidade')},
+	 spawn(){const [z,k]=$('egg').value.split('-').map(Number),n=clamp(parseInt($('qty').value,10)||1,1,50);$('qty').value=n;
+	  if(eggs.filter(e=>e.temp).length+n>100)return say('Muitos ovos no mapa. Limpe antes.');
+	  const mp=window.roubePetMultiplayer,owner=mp?.getUserId?.()||'';
+	  const spawned=[];for(let c=0;c<n;c++){const id=owner?owner+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10):null,opts={id,owner,...($('size').value!==''?{s:+$('size').value}:{})},e=addEgg(z,k,Math.random()*34-17,zTop(z)-8-Math.random()*124,true,opts);if(e.netId)spawned.push(eggWire(e))}if(spawned.length)eggSend({action:'spawn_batch',eggs:spawned})
   say(n+'x '+(k>=3?SEC[k].egg:'Ovo '+EGGNAMES[z][k])+' na zona '+Z[z].nome+'!',5)},
  clear(){drop(e=>e.temp&&e.wait<=0);say('Ovos spawnados removidos')},
  dragon(){store(me,{z:0,k:3,left:0,s:1});say('Você ganhou o Dragão do Vazio!')},
@@ -1113,7 +1131,7 @@ const bg=$('bg');bg.onpointerdown=e=>{e.preventDefault();holding=true;bg.setPoin
 bg.onpointerup=bg.onpointercancel=bg.onlostpointercapture=()=>holding=false;bg.oncontextmenu=e=>e.preventDefault();
 bg.onkeydown=e=>{if(e.key==='Enter')holding=true};bg.onkeyup=()=>holding=false;
 // soltar: o mesmo ovo volta para o ninho e o chefão para de perseguir
-function dropEgg(){if(!me||!me.carry)return;const e=me.carry.egg;me.carry=null;e.wait=1.5;e.keep=true;say('Você soltou o ovo. Ele voltou para o ninho.')}
+function dropEgg(){if(!me||!me.carry)return;const e=me.carry.egg;me.carry=null;e.wait=1.5;e.keep=true;if(e.netId)eggSend({action:'return',eggId:e.netId,wait:1.5});say('Você soltou o ovo. Ele voltou para o ninho.')}
 $('bd').onpointerdown=e=>{e.preventDefault();dropEgg()};
 $('bd').onclick=e=>{if(e.detail===0)dropEgg()};
 addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat&&!(e.target&&/INPUT|SELECT/.test(e.target.tagName)))dropEgg()});

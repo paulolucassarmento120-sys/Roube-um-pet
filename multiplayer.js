@@ -19,6 +19,14 @@
   let roomPeople = [];
   const remotes = new Map();
   let lastPoseAt = 0;
+  window.roubePetMultiplayer = {
+    sendEgg(payload) {
+      if (!roomChannel || !payload || typeof payload !== 'object') return false;
+      roomChannel.send({ type: 'broadcast', event: 'egg', payload: { ...payload, sender: userId } });
+      return true;
+    },
+    getUserId() { return roomChannel ? userId : ''; },
+  };
 
   const inputName = $mp('mp-name');
   const inputCode = $mp('mp-code');
@@ -158,6 +166,10 @@
       if (!payload || payload.id === userId || !Number.isFinite(payload.x) || !Number.isFinite(payload.z)) return;
       avatarFor(payload);
     });
+    channel.on('broadcast', { event: 'egg' }, ({ payload }) => {
+      if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
+      window.dispatchEvent(new CustomEvent('roube-pet-egg', { detail: payload }));
+    });
     channel.on('presence', { event: 'sync' }, updatePeople);
     channel.on('presence', { event: 'join' }, updatePeople);
     channel.on('presence', { event: 'leave' }, updatePeople);
@@ -195,6 +207,7 @@
     }
 
     updatePeople();
+    window.roubePetMultiplayer.sendEgg({ action: 'snapshot_request' });
     heartbeatTimer = setInterval(async () => {
       if (roomCode) await db.rpc('roube_pet_touch_room', { p_room_code: roomCode });
     }, 30000);
