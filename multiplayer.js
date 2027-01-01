@@ -14,8 +14,10 @@
   let userId = '';
   let displayName = '';
   let hostUserId = '';
+  let seat = 0;
   let heartbeatTimer = null;
   let sendTimer = null;
+  let baseTimer = null;
   let roomPeople = [];
   const remotes = new Map();
   let lastPoseAt = 0;
@@ -30,7 +32,15 @@
       roomChannel.send({ type: 'broadcast', event: 'world', payload: { ...payload, sender: userId } });
       return true;
     },
+    sendBase(payload) {
+      if (!roomChannel || !payload || typeof payload !== 'object') return false;
+      roomChannel.send({ type: 'broadcast', event: 'base', payload: { ...payload, sender: userId } });
+      return true;
+    },
     getUserId() { return roomChannel ? userId : ''; },
+    getDisplayName() { return roomChannel ? displayName : ''; },
+    getSeat() { return roomChannel ? seat : 0; },
+    getPeople() { return roomPeople.slice(); },
     isConnected() { return !!roomChannel; },
     isWorldAuthority() { return !!roomChannel && !!userId && userId === hostUserId; },
   };
@@ -93,9 +103,10 @@
   function updatePeople() {
     if (!roomChannel) return;
     const state = roomChannel.presenceState();
-    const people = Object.values(state).flat().map((p) => ({ id: p.user_id, name: p.display_name })).filter((p) => p.id);
+    const people = Object.values(state).flat().map((p) => ({ id: p.user_id, name: p.display_name, seat: Number.isInteger(p.seat) ? p.seat : null })).filter((p) => p.id);
     const unique = new Map(people.map((p) => [p.id, p]));
     roomPeople = [...unique.values()];
+    window.dispatchEvent(new CustomEvent('roube-pet-roster', { detail: { people: roomPeople, seat, userId } }));
     const presentIds = new Set(roomPeople.map((p) => p.id));
     if (!presentIds.has(hostUserId) && presentIds.size) hostUserId = [...presentIds].sort()[0];
     for (const id of remotes.keys()) if (!presentIds.has(id)) removeRemote(id);
@@ -182,6 +193,10 @@
       if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
       window.dispatchEvent(new CustomEvent('roube-pet-world', { detail: payload }));
     });
+    channel.on('broadcast', { event: 'base' }, ({ payload }) => {
+      if (!payload || payload.sender === userId || (payload.to && payload.to !== userId)) return;
+      window.dispatchEvent(new CustomEvent('roube-pet-base', { detail: payload }));
+    });
     channel.on('presence', { event: 'sync' }, updatePeople);
     channel.on('presence', { event: 'join' }, updatePeople);
     channel.on('presence', { event: 'leave' }, updatePeople);
@@ -196,7 +211,7 @@
       channel.subscribe(async (state) => {
         if (state === 'SUBSCRIBED' && !settled) {
           try {
-            const tracked = await channel.track({ user_id: userId, display_name: displayName });
+            const tracked = await channel.track({ user_id: userId, display_name: displayName, seat });
             if (tracked === 'error' || tracked?.error) throw (tracked.error || new Error('Falha ao publicar presença.'));
             roomChannel = channel;
             settled = true;
@@ -221,6 +236,7 @@
     updatePeople();
     window.roubePetMultiplayer.sendEgg({ action: 'snapshot_request' });
     window.roubePetMultiplayer.sendWorld({ action: 'request' });
+    window.roubePetMultiplayer.sendBase({ action: 'request' });
     heartbeatTimer = setInterval(async () => {
       if (roomCode) await db.rpc('roube_pet_touch_room', { p_room_code: roomCode });
     }, 30000);
@@ -241,6 +257,7 @@
         },
       });
     }, 70);
+    baseTimer = setInterval(() => window.dispatchEvent(new CustomEvent('roube-pet-base-tick')), 2500);
   }
 
   async function enter(mode) {
@@ -266,6 +283,8 @@
       if (!details?.room_code) throw new Error('Não foi possível obter os dados da sala.');
       roomCode = details.room_code;
       hostUserId = details.host_user_id;
+      if (!Number.isInteger(details.seat) || details.seat < 0 || details.seat > 5) throw new Error('A sala retornou um assento inválido. Tente novamente.');
+      seat = details.seat;
       inputCode.value = roomCode;
       await openRoom(roomCode);
       codeButton.hidden = false;
@@ -290,7 +309,8 @@
     roomCode = '';
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (sendTimer) clearInterval(sendTimer);
-    heartbeatTimer = sendTimer = null;
+    if (baseTimer) clearInterval(baseTimer);
+    heartbeatTimer = sendTimer = baseTimer = null;
     if (roomChannel) {
       try { await db.rpc('roube_pet_leave_room', { p_room_code: oldCode }); } catch (_) {}
       try { await db.removeChannel(roomChannel); } catch (_) {}
@@ -298,6 +318,7 @@
     roomChannel = null;
     for (const id of remotes.keys()) removeRemote(id);
     roomPeople = [];
+    window.dispatchEvent(new CustomEvent('roube-pet-roster', { detail: { people: [], seat, userId } }));
     codeButton.hidden = true;
     $mp('mp-leave').hidden = true;
     $mp('mp-leave-live').hidden = true;
