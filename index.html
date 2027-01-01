@@ -22,6 +22,7 @@ button:focus-visible{outline:3px solid var(--paper)}
 header{flex-direction:column;align-items:flex-start!important;right:auto!important}
 #bs,#bt{width:200px;padding:9px 12px;border:3px solid #0006;text-shadow:none;color:#fff}
 #bp{position:absolute;z-index:1;top:8px;right:max(16px,env(safe-area-inset-right,0px));width:58px;height:58px;border-radius:50%;background:#1c1c1ee6;padding:0;display:flex;align-items:center;justify-content:center}
+#bfs{position:absolute;z-index:4;top:8px;right:calc(max(16px,env(safe-area-inset-right,0px)) + 66px);width:58px;height:58px;border-radius:50%;background:#1c1c1ee6;color:#fff;padding:0;display:flex;align-items:center;justify-content:center}
 #bar{position:absolute;z-index:1;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100% - 32px);overflow-x:auto}
 #bar button{flex:0 0 72px;width:72px;height:72px;position:relative;padding:0;border-radius:12px;background:#2b2b2bcc;border:3px solid transparent;color:#fff;overflow:hidden;line-height:1.05;text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000}
 #bar button[aria-pressed=true]{border-color:#fff;background:#4a4a4acc}
@@ -658,6 +659,17 @@ $('bj').onclick=e=>{if(me&&e.detail===0)jump(me)};
 addEventListener('keydown',e=>{if(e.code==='Space'&&run&&!(e.target&&/INPUT|SELECT/.test(e.target.tagName))){e.preventDefault();jump(me)}});
 let armed=0;$('reset').onclick=e=>{if(!me)return;const b=e.currentTarget;if(!armed){b.textContent='Apagar tudo? Toque de novo';armed=setTimeout(()=>{armed=0;b.textContent='Recomeçar'},3000)}else{clearTimeout(armed);armed=0;b.textContent='Recomeçar';reset(false);save()}};
 $('play').onclick=()=>{$('intro').hidden=true;run=true};
+const fullscreenButton=document.createElement('button');
+fullscreenButton.id='bfs';
+fullscreenButton.type='button';
+fullscreenButton.title='Tela cheia';
+fullscreenButton.setAttribute('aria-label','Ativar tela cheia');
+fullscreenButton.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+document.querySelector('#app').append(fullscreenButton);
+function updateFullscreenButton(){const active=!!document.fullscreenElement;fullscreenButton.setAttribute('aria-label',active?'Sair da tela cheia':'Ativar tela cheia');fullscreenButton.title=active?'Sair da tela cheia':'Tela cheia'}
+fullscreenButton.addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else say('Este navegador não oferece tela cheia por botão.')}catch(_){say('Não foi possível alterar a tela cheia neste navegador.')}});
+document.addEventListener('fullscreenchange',updateFullscreenButton);
+updateFullscreenButton();
 const cvs=$('c'),stick=$('stick');
 const pos=e=>{const r=cvs.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
 function knob(){stick.hidden=!drag;if(!drag)return;stick.style.left=drag.sx+'px';stick.style.top=drag.sy+'px';const x=drag.x-drag.sx,y=drag.y-drag.sy,m=Math.max(1,Math.hypot(x,y)/35);stick.firstElementChild.style.transform='translate('+x/m+'px,'+y/m+'px)'}
