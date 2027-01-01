@@ -59,6 +59,16 @@ header{flex-direction:column;align-items:flex-start!important;right:auto!importa
 #intro{position:absolute;z-index:3;inset:0;background:#21163aee;display:flex;flex-direction:column;justify-content:safe center;align-items:center;text-align:center;gap:10px;padding:18px;overflow:auto}
 #intro h1{margin:0;font-size:36px;color:var(--sun)}
 #intro p{margin:0;max-width:32ch;line-height:1.35}
+#mp-panel{width:min(100%,360px);display:flex;flex-direction:column;gap:7px;padding:10px;background:#332350;border:2px solid #ffc531;border-radius:14px;box-sizing:border-box}
+#mp-panel input{width:100%;box-sizing:border-box;padding:9px 10px;border:0;border-radius:9px;font:700 15px Fredoka,system-ui,sans-serif;user-select:text;-webkit-user-select:text}
+#mp-panel .mp-row{display:flex;gap:7px;justify-content:center}
+#mp-panel .mp-row button{flex:1;padding:9px 7px;font-size:14px}
+#mp-panel p{max-width:none;font-size:13px;line-height:1.2;margin:0}
+#mp-panel small{font-size:11px;line-height:1.2;opacity:.86}
+#mp-status[data-error=true]{color:#ff8f8f}
+#mp-members{color:#6ee7ff}
+#mp-badge{position:absolute;z-index:2;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 7px 5px 11px;border-radius:12px;background:#21163af2;border:2px solid var(--sun);font-size:13px;white-space:nowrap}
+#mp-badge button{padding:5px 8px;font-size:12px}
 </style>
 <div id="app">
 <header><button id="bs"></button><button id="bt"></button><button id="btr">✨ Trilhas</button><div class="row"><button id="reset">Recomeçar</button></div></header>
@@ -77,11 +87,13 @@ header{flex-direction:column;align-items:flex-start!important;right:auto!importa
 <p>Na esteira, do lado de fora da sua base, você ganha +2 de velocidade por segundo. Melhore para +4, +8, +16…</p>
 <p>Use o bastão (🏏 ou tecla F). À noite a área dos ovos fecha por 15s. Ovos maiores rendem mais e demoram mais. Secreto: o Ovo do Vazio tem 0,1% de chance.</p>
 <p>Os adversários são do computador. No celular: lado esquerdo anda, lado direito gira a câmera, dois dedos dão zoom. No PC: WASD ou setas, arraste o mouse para girar, rodinha para zoom, espaço para pular.</p>
-<button id="play" disabled>Carregando…</button></div></div>
+<div id="mp-panel"><b>Jogar online (até 6 pessoas)</b><input id="mp-name" maxlength="20" placeholder="Seu nome (2 a 20 caracteres)" autocomplete="nickname"><input id="mp-code" maxlength="6" placeholder="Código da sala" autocomplete="off" autocapitalize="characters"><div class="mp-row"><button id="mp-create" type="button">Criar sala</button><button id="mp-join" type="button">Entrar</button></div><div class="mp-row"><button id="mp-copy" type="button" hidden>Copiar código</button><button id="mp-leave" type="button" hidden>Sair da sala</button></div><p id="mp-status" role="status">Crie uma sala ou digite o código que seu amigo compartilhou.</p><p id="mp-members"></p><small>Movimentos e avatares são compartilhados. Ovos, economia e progresso continuam individuais nesta versão.</small></div>
+<button id="play" disabled>Jogar</button></div><div id="mp-badge" hidden><span id="mp-badge-text"></span><button id="mp-leave-live" type="button" hidden>Sair</button></div></div>
 <button id="bj">⬆ Pular</button><button id="bb">🏏 Bater</button><button id="bd" hidden>✋ Soltar ovo</button><button id="bg" hidden><span id="bgt">🥚 Segure para pegar</span></button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="texturas.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $=id=>document.getElementById(id),KEY='rouba-ninho-3d';
 const Z=[
@@ -671,5 +683,6 @@ function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run){update(d
 try{build();$('play').disabled=false;$('play').textContent='Jogar';requestAnimationFrame(loop)}
 catch(e){$('play').textContent='O 3D não abriu neste aparelho'}
 </script>
+<script src="multiplayer.js"></script>
 
 </body></html>
