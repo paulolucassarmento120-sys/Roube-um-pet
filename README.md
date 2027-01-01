@@ -1,6 +1,6 @@
 # Roube-um-pet
 
-Jogo 3D de navegador feito com HTML, JavaScript e Three.js. O projeto pode ser servido como site estático e oferece salas online para até seis pessoas.
+Jogo 3D de navegador feito com HTML, JavaScript e Three.js. O projeto pode ser servido como site estático e oferece salas online para até seis pessoas. A versão atual inclui a expansão da zona Infinito, com ovos, pets, chefe, esteiras e multiplicadores novos.
 
 ## Jogar com amigos
 
@@ -9,7 +9,9 @@ Jogo 3D de navegador feito com HTML, JavaScript e Three.js. O projeto pode ser s
 3. Seus amigos informam o nome, digitam o código e tocam em **Entrar**.
 4. Quando todos estiverem conectados, cada pessoa toca em **Jogar**.
 
-O multiplayer compartilha presença, posição, direção e indicação de ovo carregado dos avatares. Eventos administrativos e o ciclo dia/noite são sincronizados para todos na sala, com o anfitrião coordenando o relógio. Ovos criados pelo painel administrativo enquanto se está em uma sala são exibidos para os demais participantes; spawn, coleta, devolução e remoção desses ovos são replicados. Os ovos normais do mapa, guardiões, dinheiro, pets, inventário e progresso continuam individuais nesta versão. As salas aceitam até seis jogadores e expiram após seis horas sem atividade.
+O multiplayer compartilha presença, posição, direção e indicação de ovo carregado dos avatares. Ovos criados pelo painel administrativo enquanto se está em uma sala são compartilhados: spawn, coleta, devolução, atualização e remoção são replicados, inclusive para a zona Infinito e o novo tipo raro Infinity. Eventos administrativos e ciclo dia/noite são sincronizados para todos na sala, com o anfitrião coordenando os relógios e enviando o estado inicial a quem entrar depois.
+
+A economia, inventário, pets, ovos normais do mapa e progresso de cada jogador continuam individuais. As salas aceitam até seis pessoas e expiram após seis horas sem atividade. O botão de tela cheia continua disponível durante a partida.
 
 ## Executar localmente
 
@@ -25,10 +27,10 @@ Abra `http://localhost:8000`. O jogo carrega Three.js, Supabase JS e a fonte Fre
 
 O multiplayer está conectado ao projeto Supabase `cidade-livre`. O cliente usa uma chave publicável e autenticação anônima; não coloque chaves `service_role` no navegador.
 
-A migration `supabase/migrations/20270101_roube_pet_multiplayer_rooms.sql` cria as tabelas de salas e participantes, funções RPC e políticas RLS para canais privados Realtime. Ela foi aplicada ao projeto escolhido. As tabelas antigas de contas, salvamentos e placares não são alteradas por essa migration.
+A migration `supabase/migrations/20270101_roube_pet_multiplayer_rooms.sql` cria as tabelas de salas e participantes, funções RPC e políticas RLS para canais privados Realtime. Ela já foi aplicada ao projeto; a atualização do jogo não exige uma migration nova.
 
 Para instalar em outro projeto Supabase, habilite **Anonymous Sign-Ins** na autenticação e execute a migration no SQL Editor. Atualize a URL e a chave publicável no início de `multiplayer.js`. Não use uma chave secreta no frontend.
 
 ## Publicar no Vercel
 
-Importe este repositório no Vercel como projeto estático, usando a configuração **Other**. Não é necessário comando de build; use a raiz do repositório como diretório de saída. Cada atualização enviada à branch principal poderá gerar um novo deployment se o repositório estiver conectado ao Vercel.
+O projeto é estático. Importe este repositório no Vercel como projeto **Other**, sem comando de build, usando a raiz do repositório como diretório de saída. Se o GitHub estiver conectado ao Vercel, atualizações enviadas à branch principal podem gerar um novo deployment automaticamente.
