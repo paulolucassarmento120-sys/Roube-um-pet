@@ -19,6 +19,13 @@
   let sendTimer = null;
   let baseTimer = null;
   let roomPeople = [];
+  let globalRankChannel = null;
+  let globalRankTimer = null;
+  let globalRankStartPromise = null;
+  let pendingGlobalRank = null;
+  let sendingGlobalRank = false;
+  let sentGlobalRank = '';
+  let globalPlayers = [];
   const remotes = new Map();
   let lastPoseAt = 0;
   window.roubePetMultiplayer = {
@@ -47,6 +54,11 @@
       roomChannel.send({ type: 'broadcast', event: 'rank', payload: { ...payload, sender: userId } });
       return true;
     },
+    startGlobalRank() { return startGlobalRank(); },
+    sendGlobalRank(payload) { return queueGlobalRank(payload); },
+    hasGlobalRank() { return !!globalRankChannel; },
+    getIdentityId() { return userId; },
+    getRankName() { return currentRankName(); },
     getUserId() { return roomChannel ? userId : ''; },
     getDisplayName() { return roomChannel ? displayName : ''; },
     getSeat() { return roomChannel ? seat : 0; },
@@ -75,6 +87,7 @@
     if (value.length < 2) throw new Error('Digite um nome com pelo menos 2 caracteres.');
     displayName = value;
     try { localStorage.setItem(NAME_KEY, value); } catch (_) {}
+    if (globalRankChannel) window.dispatchEvent(new CustomEvent('roube-pet-global-rank-tick'));
     return value;
   }
 
@@ -101,6 +114,119 @@
     if (result.error) throw result.error;
     userId = result.data.user.id;
     return userId;
+  }
+
+  function currentRankName() {
+    const typed = String(inputName.value || '').trim().slice(0, 20);
+    if (typed.length >= 2) { displayName = typed; return typed; }
+    if (displayName.length >= 2) return displayName.slice(0, 20);
+    return userId ? `Jogador-${userId.slice(0, 6)}` : 'Jogador';
+  }
+
+  function updateGlobalPlayers() {
+    if (!globalRankChannel) return;
+    const state = globalRankChannel.presenceState();
+    const players = [];
+    for (const [id, entries] of Object.entries(state)) {
+      const p = Array.isArray(entries) ? entries[entries.length - 1] : null;
+      if (!p || typeof id !== 'string') continue;
+      const name = String(p.display_name || '').trim().slice(0, 20);
+      const coins = Number(p.coins), rate = Number(p.rate);
+      if (name.length < 2 || !Number.isFinite(coins) || coins < 0 || !Number.isFinite(rate) || rate < 0) continue;
+      players.push({ id, name, coins: Math.min(coins, 1e18), rate: Math.min(rate, 1e18) });
+    }
+    globalPlayers = [...new Map(players.map((p) => [p.id, p])).values()];
+    window.dispatchEvent(new CustomEvent('roube-pet-global-ranks', { detail: { players: globalPlayers, userId } }));
+  }
+
+  async function flushGlobalRank() {
+    if (sendingGlobalRank || !globalRankChannel || !pendingGlobalRank) return;
+    const payload = pendingGlobalRank;
+    pendingGlobalRank = null;
+    const key = JSON.stringify(payload);
+    if (key === sentGlobalRank) return;
+    sendingGlobalRank = true;
+    try {
+      const result = await globalRankChannel.track(payload);
+      if (result === 'error' || result?.error) throw (result.error || new Error('Falha ao atualizar o ranking global.'));
+      sentGlobalRank = key;
+    } catch (error) {
+      console.warn('Ranking global temporariamente indisponível:', error);
+    } finally {
+      sendingGlobalRank = false;
+      if (pendingGlobalRank && JSON.stringify(pendingGlobalRank) !== sentGlobalRank) flushGlobalRank();
+    }
+  }
+
+  function queueGlobalRank(payload) {
+    if (!globalRankChannel || !payload || typeof payload !== 'object') return false;
+    const coins = Number(payload.coins), rate = Number(payload.rate);
+    const name = String(payload.name || currentRankName()).trim().slice(0, 20);
+    if (name.length < 2 || !Number.isFinite(coins) || !Number.isFinite(rate)) return false;
+    pendingGlobalRank = {
+      user_id: userId,
+      display_name: name,
+      coins: Math.min(1e18, Math.max(0, coins)),
+      rate: Math.min(1e18, Math.max(0, rate)),
+    };
+    flushGlobalRank();
+    return true;
+  }
+
+  async function startGlobalRank() {
+    if (globalRankChannel) return true;
+    if (globalRankStartPromise) return globalRankStartPromise;
+    globalRankStartPromise = (async () => {
+      let channel = null;
+      try {
+        await ensureUser();
+        displayName = currentRankName();
+        channel = db.channel('roube-pet:global-rank', {
+          config: { private: true, presence: { key: userId }, broadcast: { self: false, ack: false } },
+        });
+        const onPresence = () => updateGlobalPlayers();
+        channel.on('presence', { event: 'sync' }, onPresence);
+        channel.on('presence', { event: 'join' }, onPresence);
+        channel.on('presence', { event: 'leave' }, onPresence);
+        await new Promise((resolve, reject) => {
+          let settled = false;
+          const timeout = setTimeout(() => {
+            if (!settled) { settled = true; reject(new Error('Tempo esgotado ao conectar ao ranking global.')); }
+          }, 12000);
+          channel.subscribe(async (state) => {
+            if (state === 'SUBSCRIBED' && !settled) {
+              try {
+                const tracked = await channel.track({ user_id: userId, display_name: currentRankName(), coins: 0, rate: 0 });
+                if (tracked === 'error' || tracked?.error) throw (tracked.error || new Error('Falha ao publicar presença global.'));
+                globalRankChannel = channel;
+                settled = true;
+                clearTimeout(timeout);
+                resolve();
+              } catch (error) {
+                settled = true;
+                clearTimeout(timeout);
+                reject(error);
+              }
+            } else if ((state === 'CHANNEL_ERROR' || state === 'TIMED_OUT' || state === 'CLOSED') && !settled) {
+              settled = true;
+              clearTimeout(timeout);
+              reject(new Error('Não foi possível conectar ao ranking global.'));
+            }
+          });
+        });
+        updateGlobalPlayers();
+        if (globalRankTimer) clearInterval(globalRankTimer);
+        globalRankTimer = setInterval(() => window.dispatchEvent(new CustomEvent('roube-pet-global-rank-tick')), 5000);
+        window.dispatchEvent(new CustomEvent('roube-pet-global-rank-tick'));
+        return true;
+      } catch (error) {
+        if (channel) { try { await db.removeChannel(channel); } catch (_) {} }
+        console.warn('Não foi possível iniciar o ranking global:', error);
+        return false;
+      }
+    })();
+    try { return await globalRankStartPromise; }
+    finally { globalRankStartPromise = null; }
   }
 
   function colorFor(id) {
@@ -351,6 +477,11 @@
   $mp('mp-join').addEventListener('click', () => enter('join'));
   $mp('mp-leave').addEventListener('click', leaveRoom);
   $mp('mp-leave-live').addEventListener('click', leaveRoom);
+  inputName.addEventListener('input', () => {
+    const value = inputName.value.trim().slice(0, 20);
+    if (value.length >= 2) { displayName = value; try { localStorage.setItem(NAME_KEY, value); } catch (_) {} }
+    if (globalRankChannel) window.dispatchEvent(new CustomEvent('roube-pet-global-rank-tick'));
+  });
   codeButton.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(roomCode);
@@ -366,9 +497,12 @@
 
   document.querySelector('#play').addEventListener('click', () => {
     if (roomChannel) setStatus('Jogando na sala ' + roomCode + '. Avatares, eventos e dia/noite sincronizados.');
+    void startGlobalRank();
   });
 
   window.addEventListener('pagehide', () => {
     if (roomCode && db) db.rpc('roube_pet_leave_room', { p_room_code: roomCode });
+    if (globalRankTimer) clearInterval(globalRankTimer);
+    if (globalRankChannel && db) db.removeChannel(globalRankChannel);
   });
 })();
